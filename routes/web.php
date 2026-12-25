@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\EmergencyCardController;
+use App\Http\Controllers\PatientController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -9,6 +11,9 @@ Route::get('/', function () {
         ? AuthController::redirectByRole(Auth::user())
         : redirect()->route('login');
 });
+
+// بطاقة الطوارئ العامة عبر رمز QR الثابت (UUID)
+Route::get('/emergency/{uuid}', [EmergencyCardController::class, 'show'])->name('emergency.card');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -21,12 +26,12 @@ Route::post('/logout', [AuthController::class, 'logout'])
     ->middleware('auth')
     ->name('logout');
 
-// مسارات الأدوار الخمسة المحمية بالـ Middleware
+// مسارات المريض
 Route::middleware(['auth', 'role:patient'])->prefix('patient')->name('patient.')->group(function () {
-    Route::get('/dashboard', fn () => view('dashboard', [
-        'roleTitle' => 'لوحة المريض - ملفي الصحي الموحد',
-        'description' => 'هنا ستظهر بطاقة الطوارئ، رمز الـ QR الثابت، سجل زياراتك، وإدارة صلاحيات الأطباء وسجل التدقيق.',
-    ]))->name('dashboard');
+    Route::get('/dashboard', [PatientController::class, 'dashboard'])->name('dashboard');
+    Route::put('/profile', [PatientController::class, 'updateProfile'])->name('profile.update');
+    Route::put('/pin', [PatientController::class, 'updatePin'])->name('pin.update');
+    Route::post('/permissions/{permission}/revoke', [PatientController::class, 'revokePermission'])->name('permissions.revoke');
 });
 
 Route::middleware(['auth', 'role:doctor'])->prefix('doctor')->name('doctor.')->group(function () {
