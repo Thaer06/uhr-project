@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\DoctorController;
 use App\Http\Controllers\EmergencyCardController;
 use App\Http\Controllers\PatientController;
 use Illuminate\Support\Facades\Auth;
@@ -34,11 +35,16 @@ Route::middleware(['auth', 'role:patient'])->prefix('patient')->name('patient.')
     Route::post('/permissions/{permission}/revoke', [PatientController::class, 'revokePermission'])->name('permissions.revoke');
 });
 
+// مسارات الطبيب
 Route::middleware(['auth', 'role:doctor'])->prefix('doctor')->name('doctor.')->group(function () {
-    Route::get('/dashboard', fn () => view('dashboard', [
-        'roleTitle' => 'لوحة الطبيب',
-        'description' => 'هنا ستبحث عن ملف المريض برمز QR/UUID وتتحقق بالـ PIN وتضيف الزيارات والوصفات الطبية.',
-    ]))->name('dashboard');
+    Route::get('/dashboard', [DoctorController::class, 'dashboard'])->name('dashboard');
+    Route::post('/patients/search', [DoctorController::class, 'searchPatient'])->name('patients.search');
+    Route::get('/patients/{patient}/unlock', [DoctorController::class, 'showUnlock'])->name('patients.unlock');
+    Route::post('/patients/{patient}/unlock/pin', [DoctorController::class, 'unlockWithPin'])->name('patients.unlock.pin');
+    Route::post('/patients/{patient}/unlock/emergency', [DoctorController::class, 'emergencyOverride'])->name('patients.unlock.emergency');
+    Route::get('/patients/{patient}', [DoctorController::class, 'showPatient'])->name('patients.show');
+    Route::post('/patients/{patient}/visits', [DoctorController::class, 'storeVisit'])->name('patients.visits.store');
+    Route::delete('/visits/{visit}', [DoctorController::class, 'destroyVisit'])->name('visits.destroy');
 });
 
 Route::middleware(['auth', 'role:facility_admin'])->prefix('facility')->name('facility.')->group(function () {
