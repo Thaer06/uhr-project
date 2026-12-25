@@ -1,8 +1,11 @@
 <?php
 
+use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DoctorController;
 use App\Http\Controllers\EmergencyCardController;
+use App\Http\Controllers\FacilityAdminController;
+use App\Http\Controllers\HealthAuthorityController;
 use App\Http\Controllers\PatientController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -27,7 +30,7 @@ Route::post('/logout', [AuthController::class, 'logout'])
     ->middleware('auth')
     ->name('logout');
 
-// مسارات المريض
+// 1. مسارات المريض
 Route::middleware(['auth', 'role:patient'])->prefix('patient')->name('patient.')->group(function () {
     Route::get('/dashboard', [PatientController::class, 'dashboard'])->name('dashboard');
     Route::put('/profile', [PatientController::class, 'updateProfile'])->name('profile.update');
@@ -35,7 +38,7 @@ Route::middleware(['auth', 'role:patient'])->prefix('patient')->name('patient.')
     Route::post('/permissions/{permission}/revoke', [PatientController::class, 'revokePermission'])->name('permissions.revoke');
 });
 
-// مسارات الطبيب
+// 2. مسارات الطبيب
 Route::middleware(['auth', 'role:doctor'])->prefix('doctor')->name('doctor.')->group(function () {
     Route::get('/dashboard', [DoctorController::class, 'dashboard'])->name('dashboard');
     Route::post('/patients/search', [DoctorController::class, 'searchPatient'])->name('patients.search');
@@ -47,23 +50,23 @@ Route::middleware(['auth', 'role:doctor'])->prefix('doctor')->name('doctor.')->g
     Route::delete('/visits/{visit}', [DoctorController::class, 'destroyVisit'])->name('visits.destroy');
 });
 
+// 3. مسارات مدير المنشأة الصحية
 Route::middleware(['auth', 'role:facility_admin'])->prefix('facility')->name('facility.')->group(function () {
-    Route::get('/dashboard', fn () => view('dashboard', [
-        'roleTitle' => 'لوحة مدير المنشأة الصحية',
-        'description' => 'هنا ستدير أطباء المنشأة وتراقب سجل التدقيق وتوفر الأدوية.',
-    ]))->name('dashboard');
+    Route::get('/dashboard', [FacilityAdminController::class, 'dashboard'])->name('dashboard');
+    Route::post('/doctors', [FacilityAdminController::class, 'storeDoctor'])->name('doctors.store');
+    Route::post('/doctors/{doctor}/toggle', [FacilityAdminController::class, 'toggleDoctor'])->name('doctors.toggle');
+    Route::put('/medications/{medication}', [FacilityAdminController::class, 'updateMedication'])->name('medications.update');
 });
 
+// 4. مسارات الجهة الصحية (الإحصائيات المجمّعة)
 Route::middleware(['auth', 'role:health_authority'])->prefix('health')->name('health.')->group(function () {
-    Route::get('/dashboard', fn () => view('dashboard', [
-        'roleTitle' => 'لوحة الجهة الصحية (الإحصائيات المجمّعة)',
-        'description' => 'هنا ستظهر الإحصائيات مجهولة الهوية ومؤشرات نقص الأدوية والرسوم البيانية.',
-    ]))->name('dashboard');
+    Route::get('/dashboard', [HealthAuthorityController::class, 'dashboard'])->name('dashboard');
 });
 
+// 5. مسارات مدير النظام العام
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
-    Route::get('/dashboard', fn () => view('dashboard', [
-        'roleTitle' => 'لوحة مدير النظام العام',
-        'description' => 'هنا ستدير المنشآت، المستخدمين، وسجلات التدقيق على مستوى النظام.',
-    ]))->name('dashboard');
+    Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('dashboard');
+    Route::post('/facilities', [AdminController::class, 'storeFacility'])->name('facilities.store');
+    Route::post('/facilities/{facility}/toggle', [AdminController::class, 'toggleFacility'])->name('facilities.toggle');
+    Route::post('/users/{user}/toggle', [AdminController::class, 'toggleUser'])->name('users.toggle');
 });
