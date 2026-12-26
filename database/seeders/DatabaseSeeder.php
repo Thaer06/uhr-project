@@ -16,7 +16,7 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        // 1. إنشاء المنشآت الصحية
+        // 1. المنشآت الصحية
         $shifa = Facility::create([
             'name' => 'مجمع الشفاء الطبي',
             'type' => 'hospital',
@@ -53,34 +53,49 @@ class DatabaseSeeder extends Seeder
             'is_active' => true,
         ]);
 
-        // 2. إنشاء حسابات المستخدمين للأدوار الخمسة (كلمة المرور للجميع: 12345678)
-        $admin = User::create([
+        // 2. حسابات الأدوار الستة (كلمة المرور للجميع: 12345678)
+        User::create([
             'name' => 'مدير النظام العام',
             'national_id' => '900000001',
             'email' => 'admin@uhr.ps',
             'phone' => '0599000001',
+            'phone_verified_at' => now(),
             'password' => '12345678',
             'role' => 'admin',
             'is_active' => true,
         ]);
 
-        $healthAuth = User::create([
+        User::create([
             'name' => 'ممثل وزارة الصحة',
             'national_id' => '900000002',
             'email' => 'health@uhr.ps',
             'phone' => '0599000002',
+            'phone_verified_at' => now(),
             'password' => '12345678',
             'role' => 'health_authority',
             'is_active' => true,
         ]);
 
-        $facilityAdmin = User::create([
+        User::create([
             'name' => 'إدارة مجمع الشفاء',
             'national_id' => '900000003',
             'email' => 'facility@uhr.ps',
             'phone' => '0599000003',
+            'phone_verified_at' => now(),
             'password' => '12345678',
             'role' => 'facility_admin',
+            'facility_id' => $shifa->id,
+            'is_active' => true,
+        ]);
+
+        User::create([
+            'name' => 'أحمد علاء (موظف الاستقبال)',
+            'national_id' => '900000006',
+            'email' => 'reception@uhr.ps',
+            'phone' => '0599000006',
+            'phone_verified_at' => now(),
+            'password' => '12345678',
+            'role' => 'receptionist',
             'facility_id' => $shifa->id,
             'is_active' => true,
         ]);
@@ -90,6 +105,7 @@ class DatabaseSeeder extends Seeder
             'national_id' => '900000004',
             'email' => 'doctor@uhr.ps',
             'phone' => '0599000004',
+            'phone_verified_at' => now(),
             'password' => '12345678',
             'role' => 'doctor',
             'facility_id' => $shifa->id,
@@ -103,6 +119,7 @@ class DatabaseSeeder extends Seeder
             'national_id' => '900000005',
             'email' => 'doctor2@uhr.ps',
             'phone' => '0599000005',
+            'phone_verified_at' => now(),
             'password' => '12345678',
             'role' => 'doctor',
             'facility_id' => $aqsa->id,
@@ -116,6 +133,7 @@ class DatabaseSeeder extends Seeder
             'national_id' => '401234567',
             'email' => 'patient@uhr.ps',
             'phone' => '0599111111',
+            'phone_verified_at' => now(),
             'password' => '12345678',
             'role' => 'patient',
             'is_active' => true,
@@ -126,14 +144,16 @@ class DatabaseSeeder extends Seeder
             'national_id' => '402345678',
             'email' => 'patient2@uhr.ps',
             'phone' => '0599222222',
+            'phone_verified_at' => now(),
             'password' => '12345678',
             'role' => 'patient',
             'is_active' => true,
         ]);
 
-        // 3. إنشاء ملفات المرضى (الـ UUID يتولد تلقائياً والـ PIN مشفر: 1234)
+        // 3. ملفات المرضى (MRN ثابت + UUID للبطاقة النشطة + PIN: 1234)
         $patient1 = Patient::create([
             'user_id' => $patientUser1->id,
+            'mrn' => 'UHR-2026-100001',
             'access_pin' => '1234',
             'date_of_birth' => '1988-05-14',
             'gender' => 'male',
@@ -148,6 +168,7 @@ class DatabaseSeeder extends Seeder
 
         $patient2 = Patient::create([
             'user_id' => $patientUser2->id,
+            'mrn' => 'UHR-2026-100002',
             'access_pin' => '1234',
             'date_of_birth' => '1995-11-20',
             'gender' => 'female',
@@ -160,8 +181,8 @@ class DatabaseSeeder extends Seeder
             'show_emergency_card' => true,
         ]);
 
-        // 4. إنشاء قائمة الأدوية بحالات توفر مختلفة (لإظهار مؤشر النقص)
-        $insulin = Medication::create([
+        // 4. الأدوية
+        Medication::create([
             'name' => 'الأنسولين المائي (Insulin)',
             'generic_name' => 'Human Insulin',
             'category' => 'أدوية السكري',
@@ -193,7 +214,7 @@ class DatabaseSeeder extends Seeder
             'availability_status' => 'out_of_stock',
         ]);
 
-        $amoxicillin = Medication::create([
+        Medication::create([
             'name' => 'أموكلان 1 جم (Augmentin)',
             'generic_name' => 'Amoxicillin / Clavulanate',
             'category' => 'مضادات حيوية',
@@ -201,49 +222,72 @@ class DatabaseSeeder extends Seeder
             'availability_status' => 'low_stock',
         ]);
 
-        // 5. إنشاء زيارات طبية مشفّرة بتصنيفات عامة للإحصائيات
-        $visit1 = MedicalVisit::create([
+        // 5. الزيارات الطبية:
+        // - زيارة قديمة (> 24 ساعة) لاختبار منع التعديل المباشر وإتاحة الملحق التصحيحي فقط
+        $oldVisit = new MedicalVisit([
             'patient_id' => $patient1->id,
             'doctor_id' => $doctor1->id,
             'facility_id' => $shifa->id,
-            'visit_date' => now()->subDays(10),
+            'visit_date' => now()->subDays(5),
             'visit_type' => 'follow_up',
             'diagnosis_category' => 'أمراض مزمنة - سكري وضغط',
             'diagnosis' => 'ارتفاع غير منتظم في سكر الدم التراكمي (HbA1c: 8.4%) مع ضغط 145/90.',
             'symptoms' => 'صداع متكرر، إرهاق، وعطش شديد.',
             'treatment_plan' => 'الاستمرار على منظم السكر وضبط جرعة الضغط مع متابعة بعد أسبوعين.',
-            'clinical_notes' => 'تم تنبيه المريض على تجنب أي مضاد حيوي يحتوي على البنسلين.',
+            'clinical_notes' => 'تم تنبيه المريض على تجنب البنسلين.',
         ]);
+        $oldVisit->created_at = now()->subDays(5);
+        $oldVisit->updated_at = now()->subDays(5);
+        $oldVisit->save();
 
-        $visit2 = MedicalVisit::create([
+        // - زيارة حديثة (< 24 ساعة) لاختبار التعديل المباشر وتشفير Audit Log
+        $recentVisit = MedicalVisit::create([
             'patient_id' => $patient1->id,
-            'doctor_id' => $doctor2->id,
-            'facility_id' => $khanyounisPoint->id,
-            'visit_date' => now()->subDays(2),
-            'visit_type' => 'emergency',
-            'diagnosis_category' => 'التهابات تنفسية',
-            'diagnosis' => 'التهاب حاد في الشعب الهوائية نتيجة التعرض للغبار والدخان.',
-            'symptoms' => 'سعال شديد وضيق بسيط في التنفس بدون حرارة.',
-            'treatment_plan' => 'تبخيرة فورية وموسع شعب مع راحة وسوائل دافئة.',
-            'clinical_notes' => 'حالة مستقرة عند الخروج.',
-        ]);
-
-        $visit3 = MedicalVisit::create([
-            'patient_id' => $patient2->id,
-            'doctor_id' => $doctor2->id,
-            'facility_id' => $aqsa->id,
-            'visit_date' => now()->subDays(5),
+            'doctor_id' => $doctor1->id,
+            'facility_id' => $shifa->id,
+            'visit_date' => now()->subHours(2),
             'visit_type' => 'outpatient',
-            'diagnosis_category' => 'التهابات تنفسية',
-            'diagnosis' => 'نوبة ربو متوسطة الشدة.',
-            'symptoms' => 'أزيز في الصدر وصعوبة في التنفس ليلاً.',
-            'treatment_plan' => 'استخدام بخاخ الفنتولين عند اللزوم ومراجعة العيادة أسبوعياً.',
-            'clinical_notes' => 'المريضة تعاني من صعوبة في توفر البخاخ في المنطقة.',
+            'diagnosis_category' => 'أمراض مزمنة - سكري وضغط',
+            'diagnosis' => 'مراجعة لضبط ضغط الدم؛ القراءة الحالية 135/85.',
+            'symptoms' => 'تحسن ملحوظ في الصداع.',
+            'treatment_plan' => 'الاستمرار على نفس الجرعات الحالية.',
+            'clinical_notes' => 'زيارة حديثة قابلة للتعديل خلال 24 ساعة.',
         ]);
 
-        // 6. إنشاء الوصفات الطبية
+        // - استكمال 4 حالات "أمراض مزمنة" (أقل من 5 -> تُخفى في لوحة الجهة الصحية)
+        for ($i = 1; $i <= 2; $i++) {
+            MedicalVisit::create([
+                'patient_id' => $patient2->id,
+                'doctor_id' => $doctor1->id,
+                'facility_id' => $rimal->id,
+                'visit_date' => now()->subDays($i + 1),
+                'visit_type' => 'follow_up',
+                'diagnosis_category' => 'أمراض مزمنة - سكري وضغط',
+                'diagnosis' => 'فحص دوري لضغط الدم والسكر الصائم.',
+                'symptoms' => 'دوار خفيف.',
+                'treatment_plan' => 'تنظيم الغذاء والمتابعة.',
+            ]);
+        }
+
+        // - إنشاء 5 حالات "التهابات تنفسية" (5 حالات -> تظهر في لوحة الجهة الصحية)
+        $respVisit = null;
+        for ($i = 1; $i <= 5; $i++) {
+            $respVisit = MedicalVisit::create([
+                'patient_id' => $i % 2 === 0 ? $patient1->id : $patient2->id,
+                'doctor_id' => $doctor2->id,
+                'facility_id' => $i <= 3 ? $aqsa->id : $khanyounisPoint->id,
+                'visit_date' => now()->subDays($i),
+                'visit_type' => $i === 1 ? 'emergency' : 'outpatient',
+                'diagnosis_category' => 'التهابات تنفسية',
+                'diagnosis' => 'التهاب حاد في الشعب الهوائية ونوبة ضيق تنفس.',
+                'symptoms' => 'سعال وأزيز في الصدر.',
+                'treatment_plan' => 'تبخيرة وموسع شعب هوائية.',
+            ]);
+        }
+
+        // 6. الوصفات
         Prescription::create([
-            'medical_visit_id' => $visit1->id,
+            'medical_visit_id' => $oldVisit->id,
             'patient_id' => $patient1->id,
             'doctor_id' => $doctor1->id,
             'medication_id' => $metformin->id,
@@ -255,7 +299,7 @@ class DatabaseSeeder extends Seeder
         ]);
 
         Prescription::create([
-            'medical_visit_id' => $visit1->id,
+            'medical_visit_id' => $oldVisit->id,
             'patient_id' => $patient1->id,
             'doctor_id' => $doctor1->id,
             'medication_id' => $amlodipine->id,
@@ -267,7 +311,7 @@ class DatabaseSeeder extends Seeder
         ]);
 
         Prescription::create([
-            'medical_visit_id' => $visit3->id,
+            'medical_visit_id' => $respVisit->id,
             'patient_id' => $patient2->id,
             'doctor_id' => $doctor2->id,
             'medication_id' => $ventolin->id,
@@ -278,7 +322,7 @@ class DatabaseSeeder extends Seeder
             'status' => 'active',
         ]);
 
-        // 7. صلاحية وصول نشطة للطبيب على ملف المريض الأول
+        // 7. صلاحيات وصول (نشطة للمريض الأول + منتهية للمريضة الثانية لاختبار رفض المنتهية)
         AccessPermission::create([
             'patient_id' => $patient1->id,
             'doctor_id' => $doctor1->id,
@@ -286,18 +330,29 @@ class DatabaseSeeder extends Seeder
             'access_method' => 'pin',
             'status' => 'approved',
             'granted_at' => now()->subHours(2),
-            'expires_at' => now()->addHours(24),
+            'expires_at' => now()->addHours(22),
         ]);
 
-        // 8. سجل تدقيق تجريبي
+        AccessPermission::create([
+            'patient_id' => $patient2->id,
+            'doctor_id' => $doctor1->id,
+            'facility_id' => $shifa->id,
+            'access_method' => 'pin',
+            'status' => 'approved',
+            'granted_at' => now()->subDays(2),
+            'expires_at' => now()->subDay(),
+        ]);
+
+        // 8. سجل تدقيق أولي (مشفّر تلقائياً)
         AuditLog::create([
             'user_id' => $doctor1->id,
             'patient_id' => $patient1->id,
             'facility_id' => $shifa->id,
             'action' => 'created_visit',
+            'is_clinical_change' => false,
             'auditable_type' => MedicalVisit::class,
-            'auditable_id' => $visit1->id,
-            'new_values' => ['visit_type' => 'follow_up', 'diagnosis_category' => 'أمراض مزمنة - سكري وضغط'],
+            'auditable_id' => $recentVisit->id,
+            'new_values' => ['visit_type' => 'outpatient', 'diagnosis_category' => 'أمراض مزمنة - سكري وضغط'],
             'ip_address' => '127.0.0.1',
             'user_agent' => 'UHR Seeder',
         ]);

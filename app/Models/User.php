@@ -16,24 +16,31 @@ class User extends Authenticatable
         'national_id',
         'email',
         'phone',
+        'phone_verified_at',
         'password',
         'role',
         'facility_id',
         'specialization',
         'license_number',
         'is_active',
+        'otp_code',
+        'otp_expires_at',
     ];
 
     protected $hidden = [
         'password',
         'remember_token',
+        'otp_code',
     ];
 
     protected function casts(): array
     {
         return [
             'email_verified_at' => 'datetime',
+            'phone_verified_at' => 'datetime',
+            'otp_expires_at' => 'datetime',
             'password' => 'hashed',
+            'otp_code' => 'hashed',
             'is_active' => 'boolean',
         ];
     }

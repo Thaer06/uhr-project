@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\{Builder, Model};
 
 class AccessPermission extends Model
 {
@@ -12,6 +12,7 @@ class AccessPermission extends Model
         'facility_id',
         'access_method',
         'status',
+        'reason',
         'granted_at',
         'expires_at',
     ];
@@ -22,6 +23,21 @@ class AccessPermission extends Model
             'granted_at' => 'datetime',
             'expires_at' => 'datetime',
         ];
+    }
+
+    public function isActive(): bool
+    {
+        return $this->status === 'approved'
+            && ($this->expires_at === null || $this->expires_at->isFuture());
+    }
+
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->where('status', 'approved')
+            ->where(function (Builder $q) {
+                $q->whereNull('expires_at')
+                    ->orWhere('expires_at', '>', now());
+            });
     }
 
     public function patient()
@@ -37,11 +53,5 @@ class AccessPermission extends Model
     public function facility()
     {
         return $this->belongsTo(Facility::class);
-    }
-
-    public function isActive(): bool
-    {
-        return $this->status === 'approved'
-            && ($this->expires_at === null || $this->expires_at->isFuture());
     }
 }

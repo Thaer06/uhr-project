@@ -12,7 +12,9 @@ class Patient extends Model
 
     protected $fillable = [
         'user_id',
+        'mrn',
         'uuid',
+        'card_issued_at',
         'access_pin',
         'date_of_birth',
         'gender',
@@ -33,6 +35,7 @@ class Patient extends Model
     {
         return [
             'date_of_birth' => 'date',
+            'card_issued_at' => 'datetime',
             'access_pin' => 'hashed',
             'allergies' => 'encrypted',
             'chronic_diseases' => 'encrypted',
@@ -43,10 +46,31 @@ class Patient extends Model
     protected static function booted(): void
     {
         static::creating(function (Patient $patient) {
+            if (empty($patient->mrn)) {
+                do {
+                    $mrn = 'UHR-' . now()->format('Y') . '-' . random_int(100000, 999999);
+                } while (static::withTrashed()->where('mrn', $mrn)->exists());
+
+                $patient->mrn = $mrn;
+            }
+
             if (empty($patient->uuid)) {
                 $patient->uuid = (string) Str::uuid();
             }
+
+            if (empty($patient->card_issued_at)) {
+                $patient->card_issued_at = now();
+            }
         });
+    }
+
+    public function revokeAndReissueCard(): string
+    {
+        $this->uuid = (string) Str::uuid();
+        $this->card_issued_at = now();
+        $this->save();
+
+        return $this->uuid;
     }
 
     public function user()

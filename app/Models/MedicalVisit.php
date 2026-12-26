@@ -2,9 +2,12 @@
 
 namespace App\Models;
 
+use App\Observers\MedicalVisitObserver;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
+#[ObservedBy([MedicalVisitObserver::class])]
 class MedicalVisit extends Model
 {
     use SoftDeletes;
@@ -20,6 +23,7 @@ class MedicalVisit extends Model
         'symptoms',
         'treatment_plan',
         'clinical_notes',
+        'addendums',
     ];
 
     protected function casts(): array
@@ -30,7 +34,13 @@ class MedicalVisit extends Model
             'symptoms' => 'encrypted',
             'treatment_plan' => 'encrypted',
             'clinical_notes' => 'encrypted',
+            'addendums' => 'encrypted:array',
         ];
+    }
+
+    public function canBeDirectlyEdited(): bool
+    {
+        return $this->created_at !== null && $this->created_at->gt(now()->subHours(24));
     }
 
     public function patient()
